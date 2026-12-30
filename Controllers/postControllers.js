@@ -6,7 +6,7 @@ exports.createPost = async (req, res) => {
     const newPost = new Post({
       title: req.body.title,
       body: req.body.body,
-      username: req.body.username,
+      username: req.user.username,
       category: req.body.category,
       photo: req.body.photo,
     });
