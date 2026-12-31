@@ -1,11 +1,14 @@
 const express = require("express");
 const morgan = require("morgan");
 const mongoose = require("mongoose");
-const multer = require("multer");
 const path = require("path");
 const cors = require("cors");
 
 require("dotenv").config();
+
+const { upload } = require("./middlewares/upload");
+const { uploadErrorHandler } = require("./middlewares/uploadErrorHandler");
+const { uploadImage } = require("./Controllers/uploadControllers");
 
 const app = express();
 
@@ -22,48 +25,20 @@ app.use(
 app.use(express.json());
 app.use(morgan("dev"));
 
-// Serve uploaded images
+// Serve previously uploaded local images (keeps old post URLs working)
 app.use("/images", express.static(path.join(__dirname, "images")));
 
-// Multer File Upload Configuration
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, path.join(__dirname, "images"));
-  },
-
-  filename: function (req, file, cb) {
-    cb(null, Date.now() + path.extname(file.originalname));
-  },
-});
-
-const upload = multer({ storage: storage });
-
-// File Upload Route
-app.post("/api/upload", upload.single("image"), (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({
-        message: "No image file provided",
-      });
-    }
-
-    res.status(200).json({
-      message: "File uploaded successfully",
-      file: req.file,
-      imageUrl: `/images/${req.file.filename}`,
-    });
-  } catch (error) {
-    res.status(500).json({
-      message: error.message,
-    });
-  }
-});
+// File Upload Route (in-memory buffer -> Cloudinary)
+app.post("/api/upload", upload.single("image"), uploadImage);
 
 // Routes
 app.use("/api", require("./routes/authRouter"));
 app.use("/api/users", require("./routes/userRoute"));
 app.use("/api/posts", require("./routes/postRoute"));
 app.use("/api/categories", require("./routes/categoryRoute"));
+
+// Upload error handling (Multer limits, file filter, unexpected failures)
+app.use(uploadErrorHandler);
 
 // MongoDB Connection
 mongoose
